@@ -26,6 +26,10 @@ public final class NotificationRules {
 
     public static final int LOCATION_NAME_MAX = 100;
 
+    public static final String LAT_MESSAGE = "위도(latitude)는 -90 ~ 90 사이여야 해요";
+    public static final String LON_MESSAGE = "경도(longitude)는 -180 ~ 180 사이여야 해요";
+    public static final String THRESHOLD_MESSAGE = "기준 점수(threshold)는 60, 70, 80, 90 중에서 골라 주세요";
+
     /** 도심에서 별 알림도 받고 싶을 때 추천하는 기준 점수 */
     public static final int CITY_RECOMMENDED_THRESHOLD = 70;
     public static final String CITY_WARNING =
