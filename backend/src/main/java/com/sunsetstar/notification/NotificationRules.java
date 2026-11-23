@@ -41,6 +41,22 @@ public final class NotificationRules {
     public static final String STAR_TITLE = "오늘 밤 별 %d점!";
     public static final String STAR_BODY = "%s부터 잘 보여요";
 
+    /**
+     * 구독 주소(endpoint)로 받는 푸시 서비스. 이 주소 끝으로 끝나는 https 주소만 받는다.
+     * 서버가 나중에 이 주소로 요청을 보내기 때문에, 아무 주소나 받으면 남이 우리 서버를 시켜
+     * 내부 주소(예: http://localhost)에 요청을 보내게 만들 수 있다
+     */
+    public static final List<String> PUSH_SERVICE_HOSTS = List.of(
+            "fcm.googleapis.com",          // 크롬, 엣지(일부), 삼성 인터넷, 안드로이드
+            "push.services.mozilla.com",   // 파이어폭스
+            "push.apple.com",              // 사파리, 아이폰 홈 화면 PWA
+            "notify.windows.com");         // 엣지
+
+    public static final int ENDPOINT_MAX = 500;
+    /** 브라우저 공개키(p256dh)는 65바이트, 인증 비밀값(auth)은 16바이트 */
+    public static final int SUBSCRIPTION_PUBLIC_KEY_BYTES = 65;
+    public static final int SUBSCRIPTION_AUTH_BYTES = 16;
+
     /** 알림을 누르면 열 주소 (앱의 오늘 화면) */
     public static final String OPEN_URL = "/?from=notification";
 
