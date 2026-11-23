@@ -1,0 +1,58 @@
+package com.sunsetstar.notification;
+
+import com.sunsetstar.forecast.LightPollution;
+
+import java.util.List;
+
+/**
+ * 알림 기준 숫자와 문구 (기능명세서 F10).
+ *
+ * | 종류 | 확인 시각     | 보내는 조건                     | 문구 예                                          |
+ * | 노을 | 매일 15:00   | 알림 위치의 오늘 노을 점수 ≥ 기준  | 오늘 노을 84점! 18:05 ~ 18:40 사이 서쪽 하늘을 봐 주세요 |
+ * | 별   | 매일 19:00   | 알림 위치의 오늘 밤 별 점수 ≥ 기준 | 오늘 밤 별 82점! 밤 11시부터 잘 보여요               |
+ *
+ * 기준 점수는 하나지만 노을과 별에 따로 적용한다. 같은 종류 알림은 하루 한 번만 보낸다.
+ */
+public final class NotificationRules {
+
+    /** 스케줄러 시각 (초 분 시 일 월 요일). Asia/Seoul 기준 */
+    public static final String SUNSET_CHECK_CRON = "0 0 15 * * *";
+    public static final String STAR_CHECK_CRON = "0 0 19 * * *";
+    public static final String ZONE = "Asia/Seoul";
+
+    /** 고를 수 있는 기준 점수와 기본값 */
+    public static final List<Integer> THRESHOLD_CHOICES = List.of(60, 70, 80, 90);
+    public static final int DEFAULT_THRESHOLD = 80;
+
+    public static final int LOCATION_NAME_MAX = 100;
+
+    /** 도심에서 별 알림도 받고 싶을 때 추천하는 기준 점수 */
+    public static final int CITY_RECOMMENDED_THRESHOLD = 70;
+    public static final String CITY_WARNING =
+            "도심에서는 별 점수가 최고 75점이라 별 알림이 오지 않아요. 별 알림도 받고 싶다면 70점을 추천해요.";
+
+    /** 알림 문구. %d = 점수, %s = 시각 */
+    public static final String SUNSET_TITLE = "오늘 노을 %d점!";
+    public static final String SUNSET_BODY = "%s ~ %s 사이 서쪽 하늘을 봐 주세요";
+    public static final String STAR_TITLE = "오늘 밤 별 %d점!";
+    public static final String STAR_BODY = "%s부터 잘 보여요";
+
+    /** 알림을 누르면 열 주소 (앱의 오늘 화면) */
+    public static final String OPEN_URL = "/?from=notification";
+
+    private NotificationRules() {
+    }
+
+    /** 이 빛 공해 단계에서 별 점수가 나올 수 있는 최고점. 도심 75, 교외 90, 시골 100 */
+    public static int maxStarScore(LightPollution light) {
+        return (int) Math.round(100 * light.factor());
+    }
+
+    /**
+     * 도심 안내를 보여 줄지. 별 최고점보다 기준 점수가 높으면 별 알림이 절대 오지 않으니 알려 준다.
+     * 도심 + 80 또는 90일 때 true (기능명세서 F10 도심 안내)
+     */
+    public static boolean showsCityWarning(LightPollution light, int threshold) {
+        return light == LightPollution.CITY && threshold > maxStarScore(light);
+    }
+}
