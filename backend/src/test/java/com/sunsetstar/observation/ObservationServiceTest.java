@@ -7,6 +7,7 @@ import com.sunsetstar.forecast.Factor;
 import com.sunsetstar.forecast.SkyType;
 import com.sunsetstar.global.ApiException;
 import com.sunsetstar.global.ErrorCode;
+import com.sunsetstar.notification.NotificationLogRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -46,6 +47,7 @@ class ObservationServiceTest {
     private ObservationRepository observationRepository;
     private UserRepository userRepository;
     private PhotoStorage photoStorage;
+    private NotificationLogRepository notificationLogRepository;
     private ObservationService service;
 
     @BeforeEach
@@ -53,7 +55,9 @@ class ObservationServiceTest {
         observationRepository = mock(ObservationRepository.class);
         userRepository = mock(UserRepository.class);
         photoStorage = mock(PhotoStorage.class);
-        service = new ObservationService(observationRepository, userRepository, photoStorage, JsonMapper.builder().build());
+        notificationLogRepository = mock(NotificationLogRepository.class);
+        service = new ObservationService(observationRepository, userRepository, photoStorage,
+                JsonMapper.builder().build(), notificationLogRepository);
 
         when(userRepository.getReferenceById(1L)).thenReturn(User.local("sumin@example.com", "$2a$hash", "노을러"));
         when(observationRepository.save(any(Observation.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -209,5 +213,18 @@ class ObservationServiceTest {
 
         assertThat(errorOf(() -> service.photo(SUMIN, 9L))).isEqualTo(ErrorCode.OBSERVATION_NOT_FOUND);
         assertThat(errorOf(() -> service.photo(SUMIN, 5L))).isEqualTo(ErrorCode.PHOTO_NOT_FOUND);
+    }
+
+    @Test
+    void 통계에는_나에게_보낸_알림_수가_들어간다() {
+        when(observationRepository.findByUserId(1L)).thenReturn(List.of(
+                new Observation(null, TODAY, SkyType.SUNSET, new BigDecimal("37.5"), new BigDecimal("127.0"),
+                        84, null, Rating.GOOD, null, null, null, false, true)));
+        when(notificationLogRepository.countByUserId(1L)).thenReturn(4L);
+
+        ObservationStatsResponse stats = service.stats(SUMIN);
+
+        assertThat(stats.notificationsSent()).isEqualTo(4);
+        assertThat(stats.notificationObservationRate()).isEqualTo(25); // 알림 4번 중 1번 관측
     }
 }

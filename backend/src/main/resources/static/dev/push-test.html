@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>노을별 알림 시험</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 560px; margin: 32px auto; padding: 0 16px; color: #222; }
+    h1 { font-size: 22px; }
+    section { border: 1px solid #ddd; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+    h2 { font-size: 16px; margin: 0 0 10px; }
+    input { padding: 6px 8px; margin: 2px 0; width: 220px; }
+    button { padding: 7px 12px; margin: 4px 4px 4px 0; cursor: pointer; }
+    #log { white-space: pre-wrap; background: #f6f6f6; border-radius: 8px; padding: 10px; font-size: 13px; min-height: 60px; }
+    .muted { color: #777; font-size: 13px; }
+  </style>
+</head>
+<body>
+<h1>노을별 알림 시험 페이지 (개발용)</h1>
+<p class="muted">프런트를 만들기 전에 웹 푸시가 진짜로 도착하는지 확인하는 페이지예요.
+  위에서부터 순서대로 눌러 주세요.</p>
+
+<section>
+  <h2>1. 로그인</h2>
+  <input id="email" placeholder="이메일" value="sumin@example.com"><br>
+  <input id="password" type="password" placeholder="비밀번호" value="sunset2026"><br>
+  <button id="login">로그인</button>
+  <button id="me">로그인 상태 확인</button>
+</section>
+
+<section>
+  <h2>2. 이 브라우저 알림 켜기</h2>
+  <p class="muted">알림 권한을 묻는 창이 뜨면 "허용"을 눌러 주세요.</p>
+  <button id="subscribe">알림 켜기 (구독)</button>
+  <button id="unsubscribe">알림 끄기 (구독 삭제)</button>
+</section>
+
+<section>
+  <h2>3. 알림 보내 보기</h2>
+  <button id="push">시험 알림 보내기</button>
+  <button id="runSunset">노을 알림 규칙대로 실행</button>
+  <button id="runStar">별 알림 규칙대로 실행</button>
+  <p class="muted">"규칙대로 실행"은 기준 점수를 무시하고 보내지만, 30점 미만인 쉬는 날에는 보내지 않아요.</p>
+</section>
+
+<div id="log">결과가 여기에 나와요.</div>
+
+<script>
+  const logBox = document.getElementById('log');
+  const show = (text) => { logBox.textContent = text; };
+
+  // 서버 API 부르기. 같은 주소라 로그인 쿠키(JSESSIONID)가 자동으로 같이 간다
+  async function api(method, path, body) {
+    const response = await fetch(path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await response.text();
+    let parsed = null;
+    try {
+      parsed = text ? JSON.parse(text) : null;
+    } catch (e) {
+      parsed = text; // JSON이 아닌 답(에러 페이지 등)은 글자 그대로
+    }
+    return { status: response.status, body: parsed };
+  }
+
+  // VAPID 공개키(base64url 글자) → 브라우저가 원하는 바이트 배열
+  function toBytes(base64url) {
+    const base64 = (base64url + '='.repeat((4 - base64url.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+    return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  }
+
+  async function serviceWorker() {
+    return navigator.serviceWorker.register('/dev/push-test-sw.js', { scope: '/dev/' });
+  }
+
+  document.getElementById('login').onclick = async () => {
+    const result = await api('POST', '/api/auth/login', {
+      email: document.getElementById('email').value,
+      password: document.getElementById('password').value,
+    });
+    show('로그인 ' + result.status + '\n' + JSON.stringify(result.body, null, 2));
+  };
+
+  document.getElementById('me').onclick = async () => {
+    const result = await api('GET', '/api/auth/me');
+    show('내 정보 ' + result.status + '\n' + JSON.stringify(result.body, null, 2));
+  };
+
+  document.getElementById('subscribe').onclick = async () => {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        show('이 브라우저는 웹 푸시를 지원하지 않아요. 크롬이나 엣지에서 열어 주세요.');
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        show('알림 권한이 "' + permission + '"예요. 주소창 왼쪽 자물쇠 아이콘에서 알림을 허용해 주세요.');
+        return;
+      }
+      const registration = await serviceWorker();
+      await navigator.serviceWorker.ready;
+      const key = await api('GET', '/api/push/vapid-public-key');
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true, // 알림을 꼭 화면에 보여 주겠다는 약속 (브라우저가 요구함)
+        applicationServerKey: toBytes(key.body.publicKey),
+      });
+      const result = await api('POST', '/api/push/subscriptions', subscription.toJSON());
+      show('구독 저장 ' + result.status + (result.status === 204 ? ' (성공)' : '') + '\n'
+        + 'endpoint: ' + subscription.endpoint.substring(0, 60) + '...\n'
+        + (result.body ? JSON.stringify(result.body, null, 2) : ''));
+    } catch (e) {
+      show('구독 실패: ' + e.message);
+    }
+  };
+
+  document.getElementById('unsubscribe').onclick = async () => {
+    const registration = await navigator.serviceWorker.getRegistration('/dev/');
+    const subscription = registration && await registration.pushManager.getSubscription();
+    if (!subscription) {
+      show('이 브라우저에는 구독이 없어요.');
+      return;
+    }
+    const result = await api('DELETE', '/api/push/subscriptions', { endpoint: subscription.endpoint });
+    await subscription.unsubscribe();
+    show('구독 삭제 ' + result.status);
+  };
+
+  document.getElementById('push').onclick = async () => {
+    const result = await api('POST', '/api/notifications/test-run/push');
+    show('시험 알림 ' + result.status + '\n' + JSON.stringify(result.body, null, 2));
+  };
+
+  const run = (type) => async () => {
+    const result = await api('POST',
+      '/api/notifications/test-run?type=' + type + '&ignoreThreshold=true&ignoreDailyLimit=true');
+    show(type + ' 실행 ' + result.status + '\n' + JSON.stringify(result.body, null, 2));
+  };
+  document.getElementById('runSunset').onclick = run('SUNSET');
+  document.getElementById('runStar').onclick = run('STAR');
+</script>
+</body>
+</html>

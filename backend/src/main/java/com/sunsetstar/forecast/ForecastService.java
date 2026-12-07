@@ -136,6 +136,27 @@ public class ForecastService {
         );
     }
 
+    // ===== 알림용 하루 점수 =====
+
+    /** 하루의 노을·별 계산 결과. 예보 범위 밖이면 둘 다 null */
+    public record DayScores(DailySunsetForecast sunset, DailyStarForecast star) {
+    }
+
+    /**
+     * 알림 스케줄러(F10)가 쓰는 그날의 노을·별 점수. 7일 예보와 똑같은 계산이라 화면 점수와 알림 점수가 같다.
+     * 좌표를 둘째 자리로 반올림하므로, 가까이 사는 사용자끼리는 Open-Meteo 캐시를 함께 쓴다.
+     *
+     * @throws ApiException 503 WEATHER_UNAVAILABLE: 날씨를 받지 못했을 때
+     */
+    public DayScores dayScores(double latitude, double longitude, LightPollution light, LocalDate date) {
+        latitude = roundCoordinate(latitude);
+        longitude = roundCoordinate(longitude);
+        OpenMeteoForecastResponse weather = fetchWeather(latitude, longitude);
+        OpenMeteoAirQualityResponse airQuality = fetchAirQualityOrNull(latitude, longitude);
+        Scores scores = calculate(weather, airQuality, latitude, longitude, light);
+        return new DayScores(scores.sunsets().get(date), scores.stars().get(date));
+    }
+
     // ===== 공통 =====
 
     /** 날짜별 노을·별 계산 결과와 서쪽 하늘 검사 결과 */
