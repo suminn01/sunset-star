@@ -18,6 +18,9 @@ import java.time.ZoneId;
 /**
  * 개발용: 15시·19시를 기다리지 않고 "나에게만" 알림 확인을 지금 바로 실행한다.
  *
+ * POST /api/notifications/test-run       스케줄러와 같은 규칙으로 실행 (점수·기준·하루 한 번 확인)
+ * POST /api/notifications/test-run/push  점수와 상관없이 시험 알림 한 통을 내 기기에 보낸다 (알림이 오는지만 확인)
+ *
  * application.yml의 app.notification.test-run-enabled가 true일 때만 생긴다 (@ConditionalOnProperty).
  * 배포할 때는 false로 바꿔서 이 주소를 없앤다. 로그인이 필요하다 (/api/notifications/**).
  */
@@ -28,9 +31,15 @@ import java.time.ZoneId;
 public class NotificationTestRunController {
 
     private final NotificationJob job;
+    private final NotificationSender sender;
 
-    public NotificationTestRunController(NotificationJob job) {
+    public NotificationTestRunController(NotificationJob job, NotificationSender sender) {
         this.job = job;
+        this.sender = sender;
+    }
+
+    /** 시험 알림 결과. devices = 알림이 전달된 기기 수 */
+    public record TestPushResult(int devices, String message) {
     }
 
     @Operation(summary = "[개발용] 내 알림 지금 실행",
@@ -43,5 +52,17 @@ public class NotificationTestRunController {
             @Parameter(description = "오늘 이미 보냈어도 또 보내기") @RequestParam(defaultValue = "false") boolean ignoreDailyLimit) {
         return job.runForUser(user.id(), type, LocalDate.now(ZoneId.of(NotificationRules.ZONE)),
                 ignoreThreshold, ignoreDailyLimit);
+    }
+
+    @Operation(summary = "[개발용] 시험 알림 보내기",
+            description = "점수·기준과 상관없이 내 모든 기기에 시험 알림 한 통을 보낸다. 기록(notification_logs)은 남기지 않는다")
+    @PostMapping("/push")
+    public TestPushResult push(@AuthenticationPrincipal LoginUser user) {
+        int devices = sender.sendToUser(user.id(), new PushMessage(SkyType.SUNSET,
+                "노을별 시험 알림", "알림이 잘 도착했어요. 하늘이 예쁜 날 또 알려 드릴게요", NotificationRules.OPEN_URL));
+        String message = devices > 0
+                ? devices + "개 기기에 보냈어요"
+                : "받을 기기가 없어요. 이 브라우저에서 알림 켜기를 먼저 눌러 주세요";
+        return new TestPushResult(devices, message);
     }
 }
