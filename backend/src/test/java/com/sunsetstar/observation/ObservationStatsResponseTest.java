@@ -82,4 +82,34 @@ class ObservationStatsResponseTest {
         assertThat(stats.totalCount()).isEqualTo(1);
         assertThat(stats.hitRate()).isNull();
     }
+
+    @Test
+    void 알림_후_관측률은_알림을_눌러_남긴_기록_나누기_보낸_알림() {
+        List<Observation> records = List.of(
+                record(84, Rating.GOOD, false, true),
+                record(80, Rating.SOSO, false, true),
+                record(70, Rating.GOOD, false, false));
+
+        ObservationStatsResponse stats = ObservationStatsResponse.from(records, 5);
+
+        assertThat(stats.notificationCount()).isEqualTo(2);
+        assertThat(stats.notificationsSent()).isEqualTo(5);
+        assertThat(stats.notificationObservationRate()).isEqualTo(40); // 5번 중 2번
+    }
+
+    @Test
+    void 보낸_알림이_없으면_알림_후_관측률은_null() {
+        ObservationStatsResponse stats = ObservationStatsResponse.from(List.of(record(84, Rating.GOOD, false, true)), 0);
+
+        assertThat(stats.notificationObservationRate()).isNull();
+    }
+
+    @Test
+    void 알림_후_관측률은_100을_넘지_않는다() {
+        List<Observation> records = List.of(
+                record(84, Rating.GOOD, false, true),
+                record(84, Rating.GOOD, false, true));
+
+        assertThat(ObservationStatsResponse.from(records, 1).notificationObservationRate()).isEqualTo(100);
+    }
 }

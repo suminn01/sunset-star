@@ -6,6 +6,7 @@ import com.sunsetstar.auth.UserRepository;
 import com.sunsetstar.forecast.Factor;
 import com.sunsetstar.global.ApiException;
 import com.sunsetstar.global.ErrorCode;
+import com.sunsetstar.notification.NotificationLogRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -42,13 +43,16 @@ public class ObservationService {
     private final UserRepository userRepository;
     private final PhotoStorage photoStorage;
     private final JsonMapper jsonMapper;
+    private final NotificationLogRepository notificationLogRepository;
 
     public ObservationService(ObservationRepository observationRepository, UserRepository userRepository,
-                              PhotoStorage photoStorage, JsonMapper jsonMapper) {
+                              PhotoStorage photoStorage, JsonMapper jsonMapper,
+                              NotificationLogRepository notificationLogRepository) {
         this.observationRepository = observationRepository;
         this.userRepository = userRepository;
         this.photoStorage = photoStorage;
         this.jsonMapper = jsonMapper;
+        this.notificationLogRepository = notificationLogRepository;
     }
 
     @Transactional
@@ -83,10 +87,11 @@ public class ObservationService {
                 page, result.getTotalPages(), result.getTotalElements(), result.hasNext());
     }
 
-    /** 내 적중률·추천 장소 만족도·알림 후 관측 수 */
+    /** 내 적중률·추천 장소 만족도·알림 후 관측률 */
     @Transactional(readOnly = true)
     public ObservationStatsResponse stats(LoginUser loginUser) {
-        return ObservationStatsResponse.from(observationRepository.findByUserId(loginUser.id()));
+        return ObservationStatsResponse.from(observationRepository.findByUserId(loginUser.id()),
+                notificationLogRepository.countByUserId(loginUser.id()));
     }
 
     /**
