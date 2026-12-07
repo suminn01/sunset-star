@@ -57,6 +57,12 @@ public final class NotificationRules {
     public static final int SUBSCRIPTION_PUBLIC_KEY_BYTES = 65;
     public static final int SUBSCRIPTION_AUTH_BYTES = 16;
 
+    /**
+     * 푸시 서버가 알림을 보관하는 시간(초). 휴대폰이 꺼져 있으면 켜질 때까지 기다렸다 전달하는데,
+     * 4시간이 지나면 버린다. 15시 노을 알림이 밤늦게 도착하면 의미가 없어서다
+     */
+    public static final int PUSH_TTL_SECONDS = 4 * 60 * 60;
+
     /** 알림을 누르면 열 주소 (앱의 오늘 화면) */
     public static final String OPEN_URL = "/?from=notification";
 
